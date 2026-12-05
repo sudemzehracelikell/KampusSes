@@ -59,6 +59,21 @@ class APIService {
         return data;
     }
 
+    /**
+     * NFR-12: Ekler yetki kontrolü yapan adresten, oturum bilgisiyle indirilir ve
+     * tarayıcıda geçici bir adresle (blob) gösterilir. Oturum bilgisi yalnızca API sunucusuna gönderilir.
+     */
+    async fileObjectUrl(url) {
+        if (new URL(url, window.location.href).origin !== new URL(this.baseURL, window.location.href).origin) {
+            throw new APIError('Geçersiz dosya adresi.', 0, null);
+        }
+        const headers = {};
+        if (this.token) headers['Authorization'] = `Token ${this.token}`;
+        const response = await fetch(url, { headers });
+        if (!response.ok) throw new APIError('Dosya yüklenemedi.', response.status, null);
+        return URL.createObjectURL(await response.blob());
+    }
+
     query(params = {}) {
         const qs = new URLSearchParams();
         Object.entries(params).forEach(([k, v]) => {

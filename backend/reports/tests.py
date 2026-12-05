@@ -70,10 +70,22 @@ class ReportCreationTests(BaseReportTest):
 
     def test_validation(self):
         self.client.force_authenticate(self.student)
-        res = self.client.post("/api/reports/", self.payload(title="kısa", description="az"), format="json")
+        bad = self.payload(title="kısa", description="   ", location="  ")
+        res = self.client.post("/api/reports/", bad, format="json")
         self.assertEqual(res.status_code, 400)
         self.assertIn("title", res.data)
         self.assertIn("description", res.data)
+        self.assertIn("location", res.data)
+
+    def test_short_description_is_accepted(self):
+        # FR-04: Rapor yalnızca "açıklama boş olamaz" diyor; kısa açıklama kabul edilir.
+        report = self.create(description="Işık yok")
+        self.assertEqual(report.description, "Işık yok")
+
+    def test_title_must_have_five_characters(self):
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.post("/api/reports/", self.payload(title="abcd"), format="json").status_code, 400)
+        self.assertEqual(self.client.post("/api/reports/", self.payload(title="abcde"), format="json").status_code, 201)
 
     def test_public_list_hides_creator_email(self):
         self.create()
@@ -315,6 +327,23 @@ class WithdrawTests(BaseReportTest):
         self.assertEqual(report.status, ReportStatus.REJECTED)
 
 
+class SeedDemoTests(TestCase):
+    def test_seed_demo_creates_data_and_is_repeatable(self):
+        # NFR-05b: Komut küçük fonksiyonlara bölündü; davranış aynı kalmalı ve ikinci çalıştırma veri çoğaltmamalı.
+        for _ in range(2):
+            call_command("seed_demo", stdout=StringIO())
+        self.assertEqual(User.objects.filter(email__endswith="@kampusses.local").count(), 6)
+        self.assertEqual(Unit.objects.count(), 3)
+        self.assertEqual(Category.objects.count(), 5)
+        self.assertEqual(Report.objects.count(), 5)
+        wifi = Report.objects.get(title__startswith="B blok 3. kat Wi-Fi")
+        self.assertEqual(wifi.status, ReportStatus.IN_PROGRESS)
+        self.assertEqual(Support.objects.count(), 3)
+        self.assertEqual(Comment.objects.count(), 2)
+        self.assertEqual(Assessment.objects.count(), 2)
+        self.assertTrue(User.objects.get(email="admin@kampusses.local").is_superuser)
+
+
 class StatusTransitionTests(BaseReportTest):
     def test_only_assigned_unit_staff_can_change_status(self):
         report = self.create()
@@ -369,6 +398,45 @@ class StatusTransitionTests(BaseReportTest):
         # Eski birim artık yönetemez, yeni birim yönetebilir.
         self.assertFalse(services.user_manages_report(self.manager, report))
         self.assertTrue(services.user_manages_report(self.other_manager, report))
+
+    def test_reassign_without_reason_is_rejected(self):
+        # FR-11: Gerekçesiz (boş ya da yalnızca boşluk) aktarma reddedilir, kayıt yerinde kalır.
+        report = self.create()
+        self.client.force_authenticate(self.manager)
+        for body in ({"unit": self.facilities.pk}, {"unit": self.facilities.pk, "note": "   "}):
+            res = self.client.post(f"/api/reports/{report.pk}/assign/", body, format="json")
+            self.assertEqual(res.status_code, 400)
+            self.assertIn("gerekçe", res.data["detail"])
+        report.refresh_from_db()
+        self.assertEqual(report.assigned_unit, self.it)
+        self.assertEqual(report.status_updates.count(), 2)  # Oluşturma + otomatik atama; aktarma yazılmadı.
+
+    def test_reassign_writes_person_unit_and_reason_to_history(self):
+        report = self.create()
+        self.client.force_authenticate(self.manager)
+        res = self.client.post(
+            f"/api/reports/{report.pk}/assign/", {"unit": self.facilities.pk, "note": "  Bina sorunu  "}, format="json"
+        )
+        self.assertEqual(res.status_code, 200)
+        last = report.status_updates.order_by("-created_at", "-id").first()
+        self.assertEqual(last.user, self.manager)
+        self.assertEqual(last.unit, self.facilities)
+        self.assertEqual(last.note, "Bina sorunu")
+        self.assertEqual(res.data["status_updates"][-1]["note"], "Bina sorunu")
+
+    def test_old_unit_cannot_change_report_after_reassign(self):
+        report = self.create()
+        self.client.force_authenticate(self.manager)
+        url = f"/api/reports/{report.pk}"
+        self.client.post(f"{url}/assign/", {"unit": self.facilities.pk, "note": "Bina sorunu"}, format="json")
+        # Eski birim artık durum değiştiremez ve geri aktaramaz.
+        res = self.client.post(f"{url}/status/", {"status": "IN_PROGRESS", "note": "Bakıyoruz"}, format="json")
+        self.assertEqual(res.status_code, 403)
+        res = self.client.post(f"{url}/assign/", {"unit": self.it.pk, "note": "Geri alıyoruz"}, format="json")
+        self.assertEqual(res.status_code, 403)
+        report.refresh_from_db()
+        self.assertEqual(report.status, ReportStatus.ASSIGNED)
+        self.assertEqual(report.assigned_unit, self.facilities)
 
 
 class PriorityTests(BaseReportTest):
@@ -457,22 +525,159 @@ class PriorityTests(BaseReportTest):
         self.assertEqual(listed["priority_score"], 10.0)  # sınır: en düşük puan 1 → 1 × 10 + 0
 
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 24
+WEBP = b"RIFF\x1a\x00\x00\x00WEBPVP8 " + b"\x00" * 16
+PDF = b"%PDF-1.7\n" + b"\x00" * 24
+
+
 class MediaTests(BaseReportTest):
-    @override_settings(MEDIA_ROOT="/tmp/kampusses-test-media")
+    """NFR-12: dosya türü, içerik imzası, boyut ve sayı sınırı, sunucudaki ad ve erişim yetkisi."""
+
+    def setUp(self):
+        super().setUp()
+        self._media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._media_dir.cleanup)
+        override = override_settings(MEDIA_ROOT=self._media_dir.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def upload(self, report, name, content, user=None):
+        self.client.force_authenticate(user or self.student)
+        return self.client.post(
+            f"/api/reports/{report.pk}/media/", {"file": SimpleUploadedFile(name, content)}, format="multipart"
+        )
+
+    def file_status(self, media_id):
+        """İndirme adresinin durum kodunu döner; Windows'ta dosya açık kalmasın diye yanıt kapatılır."""
+        response = self.client.get(f"/api/media/{media_id}/file/")
+        response.close()
+        return response.status_code
+
     def test_upload_rules(self):
         report = self.create()
-        ok = self.client.post(
-            f"/api/reports/{report.pk}/media/",
-            {"file": SimpleUploadedFile("foto.png", b"\x89PNG fake", content_type="image/png")},
-            format="multipart",
-        )
-        self.assertEqual(ok.status_code, 201)
-        bad = self.client.post(
-            f"/api/reports/{report.pk}/media/",
-            {"file": SimpleUploadedFile("script.exe", b"MZ", content_type="application/octet-stream")},
-            format="multipart",
-        )
-        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.upload(report, "foto.png", PNG).status_code, 201)
+        self.assertEqual(self.upload(report, "script.exe", b"MZ").status_code, 400)
+
+    def test_each_allowed_type_with_real_content_is_accepted(self):
+        for name, content in (("a.jpg", JPEG), ("b.jpeg", JPEG), ("c.webp", WEBP), ("d.pdf", PDF)):
+            report = self.create()
+            self.assertEqual(self.upload(report, name, content).status_code, 201, name)
+
+    def test_fake_extension_is_rejected(self):
+        report = self.create()
+        for name, content in (
+            ("metin.png", b"Bu aslinda bir metin dosyasi"),
+            ("sayfa.pdf", b"<html><script>alert(1)</script></html>"),
+            ("resim.png", JPEG),  # Gerçek resim ama uzantısı içeriğiyle uyuşmuyor.
+            ("bos.jpg", b""),
+        ):
+            res = self.upload(report, name, content)
+            self.assertEqual(res.status_code, 400, name)
+        self.assertEqual(report.media.count(), 0)
+
+    def test_size_limit_exact_and_one_byte_over(self):
+        report = self.create()
+        limit = 5_242_880
+        exact = PNG + b"\x00" * (limit - len(PNG))
+        self.assertEqual(len(exact), limit)
+        self.assertEqual(self.upload(report, "tam.png", exact).status_code, 201)
+        self.assertEqual(self.upload(report, "fazla.png", exact + b"\x00").status_code, 400)
+
+    def test_third_attachment_accepted_fourth_rejected(self):
+        report = self.create()
+        for i in range(3):
+            self.assertEqual(self.upload(report, f"foto{i}.png", PNG).status_code, 201)
+        res = self.upload(report, "dorduncu.png", PNG)
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(report.media.count(), 3)
+
+    def test_stored_name_is_random_not_user_given(self):
+        report = self.create()
+        self.upload(report, "Ayse_kimlik_fotografi.png", PNG)
+        self.upload(report, "Ayse_kimlik_fotografi.png", PNG)
+        names = [m.file.name for m in report.media.all()]
+        self.assertEqual(len(set(names)), 2)
+        for name in names:
+            self.assertNotIn("Ayse", name)
+            self.assertRegex(name, r"^reports/\d{4}/\d{2}/[0-9a-f]{32}\.png$")
+
+    def test_response_hides_storage_path_and_download_works(self):
+        report = self.create()
+        res = self.upload(report, "foto.png", PNG)
+        self.assertNotIn("reports/", res.data["file"])
+        self.assertTrue(res.data["file"].endswith(f"/api/media/{res.data['id']}/file/"))
+        self.client.force_authenticate(None)  # Herkese açık kaydın eki herkes tarafından görülür.
+        download = self.client.get(f"/api/media/{res.data['id']}/file/")
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download["Content-Type"], "image/png")
+        self.assertEqual(download["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(b"".join(download.streaming_content), PNG)
+        download.close()
+
+    def test_direct_media_path_is_not_served(self):
+        report = self.create()
+        self.upload(report, "foto.png", PNG)
+        path = report.media.get().file.url
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_hidden_report_file_only_for_admin(self):
+        report = self.create()
+        media_id = self.upload(report, "foto.png", PNG).data["id"]
+        Report.objects.filter(pk=report.pk).update(is_removed=True)
+        for user in (None, self.student, self.manager):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.file_status(media_id), 404)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.file_status(media_id), 200)
+
+    def test_add_media_rechecks_limit_and_status_under_lock(self):
+        # Görünüm kontrolünden sonra durum değişse ya da sınır dolsa bile kilit altındaki kontrol reddeder.
+        report = self.create()
+        for _ in range(3):
+            services.add_media(report, self.student, SimpleUploadedFile("a.png", PNG))
+        with self.assertRaises(services.BusinessRuleError):
+            services.add_media(report, self.student, SimpleUploadedFile("b.png", PNG))
+        other = self.create()
+        services.change_status(other, self.manager, ReportStatus.IN_PROGRESS, "İnceleniyor")
+        with self.assertRaises(services.BusinessRuleError):
+            services.add_media(other, self.student, SimpleUploadedFile("c.png", PNG))
+        self.assertEqual(other.media.count(), 0)
+
+    def test_admin_panel_can_open_attachment_with_session(self):
+        report = self.create()
+        media_id = self.upload(report, "foto.png", PNG).data["id"]
+        Report.objects.filter(pk=report.pk).update(is_removed=True)  # Gizli kayıt: yalnızca Admin açabilir.
+        self.admin.is_staff = self.admin.is_superuser = True  # Demo admin hesabı gibi.
+        self.admin.save()
+        self.client.force_authenticate(None)
+        self.assertEqual(self.file_status(media_id), 404)  # Oturumsuz erişim yok.
+        self.client.force_login(self.admin)  # Django yönetim paneli oturumu (token yok).
+        page = self.client.get(f"/admin/reports/report/{report.pk}/change/")
+        self.assertContains(page, f"/api/media/{media_id}/file/")
+        self.assertEqual(self.file_status(media_id), 200)
+
+    def test_validator_closes_stored_file_after_reading(self):
+        from reports.models import validate_upload
+
+        report = self.create()
+        self.upload(report, "foto.png", PNG)
+        stored = report.media.get().file
+        stored.close()
+        validate_upload(stored)  # Admin'de kayıtlı ek doğrulanırken olduğu gibi.
+        self.assertTrue(stored.closed)
+
+    def test_withdrawn_report_file_only_for_owner_and_admin(self):
+        report = self.create()
+        media_id = self.upload(report, "foto.png", PNG).data["id"]
+        services.withdraw_report(report, self.student)
+        for user in (None, self.other, self.manager):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.file_status(media_id), 404)
+        for user in (self.student, self.admin):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.file_status(media_id), 200)
 
 
 class EmailNotificationTests(BaseReportTest):

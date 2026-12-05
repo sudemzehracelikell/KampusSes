@@ -158,8 +158,13 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 
 # İş kuralları
-# Boş bırakılırsa her e-posta alan adı kabul edilir. Örn: "istun.edu.tr"
-ALLOWED_EMAIL_DOMAINS = env_list("ALLOWED_EMAIL_DOMAINS", "")
+# FR-01: Kayıtta kabul edilen e-posta alan adları. .env dosyasında satır yoksa üniversite alan adı kullanılır;
+# böylece kural her kurulumda kendiliğinden açıktır. Kuralı kapatmak için .env'e boş değer yazılır
+# (ALLOWED_EMAIL_DOMAINS=); bu yalnızca geliştirmede (DEBUG=True) geçerlidir, yayında kural kapanmaz.
+DEFAULT_ALLOWED_EMAIL_DOMAINS = "istun.edu.tr"
+ALLOWED_EMAIL_DOMAINS = [
+    domain.lower() for domain in env_list("ALLOWED_EMAIL_DOMAINS", DEFAULT_ALLOWED_EMAIL_DOMAINS)
+] or ([] if DEBUG else [DEFAULT_ALLOWED_EMAIL_DOMAINS])
 LOGIN_MAX_FAILED_ATTEMPTS = 5
 LOGIN_LOCKOUT_SECONDS = 15 * 60
 MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024

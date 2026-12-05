@@ -6,3 +6,4 @@ coverage==7.17.5    # NFR-05a, K3: test kapsamı
 ruff==0.17.6        # NFR-05b, K4: kod hataları ve McCabe karmaşıklığı
 bandit==1.9.4       # K4: Python kodunda güvenlik açığı taraması (SAST)
 pip-audit==2.10.1   # K4: kullanılan paketlerde bilinen güvenlik açığı taraması
+detect-secrets==1.5.0  # NFR-13, K4: depodaki dosyalarda gizli anahtar / parola taraması

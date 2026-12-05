@@ -1,8 +1,40 @@
+import importlib
+import os
+from unittest import mock
+
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from accounts.models import Role, User
+from config import settings as settings_module
+
+
+class EmailDomainSettingTests(SimpleTestCase):
+    """FR-01: .env dosyasında satır olmasa da alan adı kuralı açık gelir."""
+
+    def _load_settings(self, **env):
+        base = {k: v for k, v in os.environ.items() if k != "ALLOWED_EMAIL_DOMAINS"}
+        base.update(env)
+        # .env dosyası okunmaz; yalnızca verilen ortam değişkenleri kullanılır.
+        with mock.patch.dict(os.environ, base, clear=True), mock.patch("dotenv.load_dotenv"):
+            return importlib.reload(settings_module).ALLOWED_EMAIL_DOMAINS
+
+    def tearDown(self):
+        importlib.reload(settings_module)
+
+    def test_default_is_university_domain_when_env_line_missing(self):
+        self.assertEqual(self._load_settings(), ["istun.edu.tr"])
+
+    def test_empty_value_turns_rule_off_only_in_development(self):
+        self.assertEqual(self._load_settings(ALLOWED_EMAIL_DOMAINS="", DEBUG="True"), [])
+        # Yayında (DEBUG=False) boş değer kuralı kapatmaz.
+        production = self._load_settings(ALLOWED_EMAIL_DOMAINS="  ", DEBUG="False", SECRET_KEY="x")
+        self.assertEqual(production, ["istun.edu.tr"])
+
+    def test_env_value_overrides_default_and_is_lowercased(self):
+        self.assertEqual(self._load_settings(ALLOWED_EMAIL_DOMAINS="A.edu.tr, b.EDU.tr"), ["a.edu.tr", "b.edu.tr"])
+
 
 
 # Testler .env'deki alan adı ayarından bağımsız çalışır; alan adı kuralı kendi testinde ayrıca açılır.
@@ -20,7 +52,12 @@ class AuthTests(TestCase):
     def test_register_creates_student_and_never_returns_password(self):
         res = self.client.post(
             "/api/auth/register/",
-            {"username": "mehmet", "email": "Mehmet@Test.edu", "password": "Baska.Parola9", "role": "ADMIN"},
+            {
+                "username": "mehmet",
+                "email": "Mehmet@Test.edu",
+                "password": "Baska.Parola9",  # pragma: allowlist secret
+                "role": "ADMIN",
+            },
             format="json",
         )
         self.assertEqual(res.status_code, 201)
@@ -42,10 +79,23 @@ class AuthTests(TestCase):
         # FR-01: Üniversite adresiyle kayıt kabul edilir.
         ok = self.client.post(
             "/api/auth/register/",
-            {"username": "zeynep", "email": "zeynep@istun.edu.tr", "password": "Guclu.Parola3"},
+            {
+                "username": "zeynep",
+                "email": "zeynep@istun.edu.tr",
+                "password": "Guclu.Parola3",  # pragma: allowlist secret
+            },
             format="json",
         )
         self.assertEqual(ok.status_code, 201)
+
+    @override_settings(ALLOWED_EMAIL_DOMAINS=["ISTUN.EDU.TR"])
+    def test_domain_check_ignores_letter_case(self):
+        res = self.client.post(
+            "/api/auth/register/",
+            {"username": "ali", "email": "Ali@Istun.Edu.Tr", "password": "Guclu.Parola4"},  # pragma: allowlist secret
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201)
 
     def test_login_returns_token_and_generic_error(self):
         ok = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "Guclu.Parola1"}, format="json")
@@ -57,9 +107,11 @@ class AuthTests(TestCase):
         self.assertEqual(bad.data["detail"], "E-posta veya parola hatalı.")
 
     def test_login_locks_after_five_failures(self):
+        wrong = {"email": "ayse@test.edu", "password": "yanlis"}  # pragma: allowlist secret
+        right = {"email": "ayse@test.edu", "password": "Guclu.Parola1"}  # pragma: allowlist secret
         for _ in range(5):
-            self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "yanlis"}, format="json")
-        res = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "Guclu.Parola1"}, format="json")
+            self.client.post("/api/auth/login/", wrong, format="json")
+        res = self.client.post("/api/auth/login/", right, format="json")
         self.assertEqual(res.status_code, 429)
 
     def test_me_requires_token(self):

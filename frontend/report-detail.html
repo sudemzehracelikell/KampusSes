@@ -53,8 +53,8 @@
         function render() {
             const p = report.permissions;
             const media = report.media.map(m => m.is_image
-                ? `<a href="${escapeHtml(m.file)}" target="_blank" rel="noopener"><img src="${escapeHtml(m.file)}" alt="Bildirim fotoğrafı"></a>`
-                : `<a class="btn btn-outline btn-sm" href="${escapeHtml(m.file)}" target="_blank" rel="noopener">📎 ${escapeHtml(m.file.split('/').pop())}</a>`
+                ? `<a data-media="${escapeHtml(m.file)}" target="_blank" rel="noopener"><img data-media="${escapeHtml(m.file)}" alt="Bildirim fotoğrafı"></a>`
+                : `<a class="btn btn-outline btn-sm" data-media="${escapeHtml(m.file)}" target="_blank" rel="noopener">📎 ${escapeHtml(m.name)}</a>`
             ).join('');
 
             document.getElementById('reportContent').innerHTML = `
@@ -128,6 +128,7 @@
 
             const timeline = document.getElementById('timeline');
             [...report.status_updates].reverse().forEach(u => timeline.appendChild(createStatusUpdateElement(u)));
+            loadMediaFiles();
 
             document.getElementById('supportBtn')?.addEventListener('click', toggleSupport);
             document.getElementById('commentForm')?.addEventListener('submit', addComment);
@@ -135,6 +136,32 @@
             document.getElementById('assignForm')?.addEventListener('submit', reassign);
             document.getElementById('assessForm')?.addEventListener('submit', saveAssessment);
             if (p.can_manage) loadUnits();
+        }
+
+        // NFR-12: Ekler yetki kontrolü yapan adresten indirilir; her dosya bir kez istenir.
+        let mediaObjectUrls = [];
+        async function loadMediaFiles() {
+            // Sayfa yeniden çizildiğinde önceki geçici adresler bellekten silinir.
+            mediaObjectUrls.forEach(u => URL.revokeObjectURL(u));
+            mediaObjectUrls = [];
+            const elements = [...document.querySelectorAll('[data-media]')];
+            const urls = [...new Set(elements.map(e => e.dataset.media))];
+            for (const url of urls) {
+                const targets = elements.filter(e => e.dataset.media === url);
+                try {
+                    const objectUrl = await api.fileObjectUrl(url);
+                    mediaObjectUrls.push(objectUrl);
+                    targets.forEach(e => { if (e.tagName === 'IMG') e.src = objectUrl; else e.href = objectUrl; });
+                } catch {
+                    targets.forEach(e => {
+                        if (e.tagName === 'IMG') { e.alt = 'Dosya yüklenemedi'; return; }
+                        if (e.querySelector('img')) return; // Resim bağlantısı: resmin alt metni yeterli.
+                        e.textContent = '📎 Dosya yüklenemedi';
+                        e.classList.add('disabled');
+                        e.removeAttribute('target');
+                    });
+                }
+            }
         }
 
         // --- Birim personeli: durum güncelle ve yeniden ata (UC-05) ---
@@ -156,11 +183,15 @@
                         <button class="btn btn-primary btn-sm" style="width: 100%;">Durumu Güncelle</button>
                     </form>` : ''}
                     <form id="assignForm" style="margin-top: var(--space-lg);">
-                        <label class="form-label" for="assignUnit">Başka birime aktar</label>
-                        <div class="flex gap-sm">
+                        <div class="form-group">
+                            <label class="form-label" for="assignUnit">Başka birime aktar</label>
                             <select id="assignUnit" class="form-select" required><option value="">Birim seçin</option></select>
-                            <button class="btn btn-outline btn-sm">Aktar</button>
                         </div>
+                        <div class="form-group">
+                            <label class="form-label" for="assignNote">Aktarma gerekçesi *</label>
+                            <textarea id="assignNote" class="form-textarea" required maxlength="2000" style="min-height: 60px;" placeholder="Neden bu birime aktarıldığını yazın"></textarea>
+                        </div>
+                        <button class="btn btn-outline btn-sm" style="width: 100%;">Aktar</button>
                     </form>
                 </div>`;
         }
@@ -252,8 +283,10 @@
         async function reassign(e) {
             e.preventDefault();
             const unitId = document.getElementById('assignUnit').value;
-            if (!unitId) return;
-            const note = prompt('Aktarma gerekçesi (isteğe bağlı):') || '';
+            if (!unitId) return showToast('Aktarılacak birimi seçin.', 'warning');
+            // FR-11: Gerekçe formda görünür ve zorunludur; boş ya da yalnızca boşluk kabul edilmez.
+            const note = document.getElementById('assignNote').value.trim();
+            if (!note) return showToast('Aktarma için gerekçe zorunludur.', 'warning');
             await withLoading(async () => {
                 report = await api.reassignReport(reportId, Number(unitId), note);
                 showToast('Bildirim aktarıldı.', 'success');

@@ -1,7 +1,10 @@
 import django_filters
 from django.db.models import Q
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, mixins, parsers, status, viewsets
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -226,15 +229,56 @@ class ReportViewSet(viewsets.ModelViewSet):
     def media(self, request, pk=None):
         report = self.get_object()
         self._check_owner_can_edit(report)
-        if report.media.count() >= 3:
+        if report.media.count() >= services.MAX_ATTACHMENTS:  # Dosyayı okumadan önce hızlı ret.
             return Response({"detail": "Bir bildirime en fazla 3 dosya eklenebilir."}, status=status.HTTP_400_BAD_REQUEST)
         serializer = MediaUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        media = ReportMedia.objects.create(report=report, file=serializer.validated_data["file"])
+        # Sınır ve kayıt durumu kilit altında tekrar kontrol edilir (eşzamanlı yüklemeler).
+        media, error = self._business(services.add_media, report, request.user, serializer.validated_data["file"])
+        if error:
+            return error
         return Response(ReportMediaSerializer(media, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class ReportMediaViewSet(mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    # Dosya türüne göre sabit içerik türü; tarayıcı içeriği tahmin etmeye çalışmaz (nosniff).
+    CONTENT_TYPES = {
+        "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "pdf": "application/pdf",
+    }
+
+    def _visible_media(self):
+        """
+        NFR-12: Dosyayı yalnızca bildirimi görebilen kişi indirebilir. Gizlenen kayıt yalnızca
+        Admin'e (FR-16), geri çekilen kayıt yalnızca sahibine ve Admin'e açıktır (FR-06).
+        """
+        user = self.request.user
+        qs = ReportMedia.objects.select_related("report")
+        if user.is_authenticated and user.is_admin_role:
+            return qs
+        own = Q(report__created_by=user) if user.is_authenticated else Q(pk__in=[])
+        return qs.filter(report__is_removed=False).filter(Q(report__is_withdrawn=False) | own)
+
+    # Site token ile, Django yönetim paneli ise oturum (session) ile indirir; yetki kuralı ikisinde de aynıdır.
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path="file",
+        permission_classes=[AllowAny],
+        authentication_classes=[TokenAuthentication, SessionAuthentication],
+    )
+    def download(self, request, pk=None):
+        media = get_object_or_404(self._visible_media(), pk=pk)
+        try:
+            handle = media.file.open("rb")
+        except FileNotFoundError:
+            raise Http404("Dosya bulunamadı.")
+        content_type = self.CONTENT_TYPES.get(media.extension, "application/octet-stream")
+        response = FileResponse(handle, content_type=content_type)
+        response["Content-Disposition"] = f'inline; filename="ek-{media.pk}.{media.extension}"'
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
+
     def get_queryset(self):
         # FR-06: Geri çekilen kaydın dosyaları 404 döner. FR-16: Gizlenen kayda yalnızca Admin erişir.
         qs = ReportMedia.objects.select_related("report").filter(report__is_withdrawn=False)

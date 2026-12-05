@@ -10,7 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from . import notifications
-from .models import Report, ReportStatus, StatusUpdate
+from .models import Report, ReportMedia, ReportStatus, StatusUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -186,9 +186,15 @@ def withdraw_report(report, user):
 
 @transaction.atomic
 def reassign(report, user, unit, note):
-    """Bildirimi başka bir birime aktarır (UC-05, alternatif akış 2a)."""
+    """
+    Bildirimi başka bir birime aktarır (UC-05, alternatif akış 2a).
+    FR-11: Aktaran kişi, hedef birim ve gerekçe geçmişe yazılır; gerekçe zorunludur.
+    """
     report = Report.objects.select_for_update().get(pk=report.pk)
     _ensure_active(report, user)
+    note = (note or "").strip()
+    if not note:
+        raise BusinessRuleError("Aktarma için gerekçe yazılmalıdır.")
     if report.is_closed:
         raise BusinessRuleError("Kapanmış bir bildirim yeniden atanamaz.")
     if report.assigned_unit_id == unit.pk:
@@ -203,9 +209,27 @@ def reassign(report, user, unit, note):
         old_status=old,
         new_status=ReportStatus.ASSIGNED,
         unit=unit,
-        note=(note or "").strip() or f"{unit.name} birimine yeniden atandı.",
+        note=note,
     )
     return report
+
+
+MAX_ATTACHMENTS = 3
+
+
+@transaction.atomic
+def add_media(report, user, file):
+    """
+    NFR-12: Bildirime ek dosya ekler. Kayıt kilit altında yeniden okunur; böylece aynı anda gelen
+    yüklemeler 3 ek sınırını aşamaz ve o arada geri çekilen / işleme alınan kayda ek eklenemez.
+    """
+    report = Report.objects.select_for_update().get(pk=report.pk)
+    _ensure_active(report, user)
+    if not user.is_admin_role and report.status not in ReportStatus.editable_by_owner():
+        raise BusinessRuleError("Birim işleme başladıktan sonra bildirime dosya eklenemez.")
+    if report.media.count() >= MAX_ATTACHMENTS:
+        raise BusinessRuleError(f"Bir bildirime en fazla {MAX_ATTACHMENTS} dosya eklenebilir.")
+    return ReportMedia.objects.create(report=report, file=file)
 
 
 def notify_status_change(report, new_status, note):

@@ -1,124 +1,153 @@
-Run started:2026-11-25 12:06:24.660688+00:00
+Run started:2026-12-05 11:42:04.724464+00:00
 
 Test results:
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: .\accounts\tests.py:32:21
+31	        # Yayında (DEBUG=False) boş değer kuralı kapatmaz.
+32	        production = self._load_settings(ALLOWED_EMAIL_DOMAINS="  ", DEBUG="False", SECRET_KEY="x")
+33	        self.assertEqual(production, ["istun.edu.tr"])
+
+--------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Guclu.Parola1'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\accounts\tests.py:14:20
-13	        self.client = APIClient()
-14	        self.user = User.objects.create_user(username="ayse", email="ayse@test.edu", password="Guclu.Parola1")
-15	
+   Location: .\accounts\tests.py:46:20
+45	        self.client = APIClient()
+46	        self.user = User.objects.create_user(username="ayse", email="ayse@test.edu", password="Guclu.Parola1")
+47	
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Baska.Parola9'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:23:63
-22	            "/api/auth/register/",
-23	            {"username": "mehmet", "email": "Mehmet@Test.edu", "password": "Baska.Parola9", "role": "ADMIN"},
-24	            format="json",
+   Location: .\accounts\tests.py:58:16
+57	                "email": "Mehmet@Test.edu",
+58	                "password": "Baska.Parola9",  # pragma: allowlist secret
+59	                "role": "ADMIN",
+60	            },
+61	            format="json",
+62	        )
+63	        self.assertEqual(res.status_code, 201)
+64	        self.assertNotIn("password", res.data)
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: '12345678'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:32:96
-31	    def test_register_rejects_weak_password_and_duplicate_email(self):
-32	        weak = self.client.post("/api/auth/register/", {"username": "x", "email": "x@test.edu", "password": "12345678"}, format="json")
-33	        self.assertEqual(weak.status_code, 400)
+   Location: .\accounts\tests.py:69:96
+68	    def test_register_rejects_weak_password_and_duplicate_email(self):
+69	        weak = self.client.post("/api/auth/register/", {"username": "x", "email": "x@test.edu", "password": "12345678"}, format="json")
+70	        self.assertEqual(weak.status_code, 400)
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Guclu.Parola2'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:34:98
-33	        self.assertEqual(weak.status_code, 400)
-34	        dup = self.client.post("/api/auth/register/", {"username": "y", "email": "AYSE@test.edu", "password": "Guclu.Parola2"}, format="json")
-35	        self.assertEqual(dup.status_code, 400)
+   Location: .\accounts\tests.py:71:98
+70	        self.assertEqual(weak.status_code, 400)
+71	        dup = self.client.post("/api/auth/register/", {"username": "y", "email": "AYSE@test.edu", "password": "Guclu.Parola2"}, format="json")
+72	        self.assertEqual(dup.status_code, 400)
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Guclu.Parola3'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:39:96
-38	    def test_register_enforces_university_domain(self):
-39	        res = self.client.post("/api/auth/register/", {"username": "z", "email": "z@gmail.com", "password": "Guclu.Parola3"}, format="json")
-40	        self.assertEqual(res.status_code, 400)
+   Location: .\accounts\tests.py:76:96
+75	    def test_register_enforces_university_domain(self):
+76	        res = self.client.post("/api/auth/register/", {"username": "z", "email": "z@gmail.com", "password": "Guclu.Parola3"}, format="json")
+77	        self.assertEqual(res.status_code, 400)
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Guclu.Parola3'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:45:67
-44	            "/api/auth/register/",
-45	            {"username": "zeynep", "email": "zeynep@istun.edu.tr", "password": "Guclu.Parola3"},
-46	            format="json",
+   Location: .\accounts\tests.py:85:16
+84	                "email": "zeynep@istun.edu.tr",
+85	                "password": "Guclu.Parola3",  # pragma: allowlist secret
+86	            },
+87	            format="json",
+88	        )
+89	        self.assertEqual(ok.status_code, 201)
+90	
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Guclu.Parola4'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: .\accounts\tests.py:95:61
+94	            "/api/auth/register/",
+95	            {"username": "ali", "email": "Ali@Istun.Edu.Tr", "password": "Guclu.Parola4"},  # pragma: allowlist secret
+96	            format="json",
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Guclu.Parola1'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:51:77
-50	    def test_login_returns_token_and_generic_error(self):
-51	        ok = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "Guclu.Parola1"}, format="json")
-52	        self.assertEqual(ok.status_code, 200)
+   Location: .\accounts\tests.py:101:77
+100	    def test_login_returns_token_and_generic_error(self):
+101	        ok = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "Guclu.Parola1"}, format="json")
+102	        self.assertEqual(ok.status_code, 200)
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'yanlis'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:55:78
-54	        self.assertNotIn("password", ok.data["user"])
-55	        bad = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "yanlis"}, format="json")
-56	        self.assertEqual(bad.status_code, 400)
+   Location: .\accounts\tests.py:105:78
+104	        self.assertNotIn("password", ok.data["user"])
+105	        bad = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "yanlis"}, format="json")
+106	        self.assertEqual(bad.status_code, 400)
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'yanlis'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:61:76
-60	        for _ in range(5):
-61	            self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "yanlis"}, format="json")
-62	        res = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "Guclu.Parola1"}, format="json")
+   Location: .\accounts\tests.py:110:43
+109	    def test_login_locks_after_five_failures(self):
+110	        wrong = {"email": "ayse@test.edu", "password": "yanlis"}  # pragma: allowlist secret
+111	        right = {"email": "ayse@test.edu", "password": "Guclu.Parola1"}  # pragma: allowlist secret
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Guclu.Parola1'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\accounts\tests.py:62:78
-61	            self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "yanlis"}, format="json")
-62	        res = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "Guclu.Parola1"}, format="json")
-63	        self.assertEqual(res.status_code, 429)
+   Location: .\accounts\tests.py:111:43
+110	        wrong = {"email": "ayse@test.edu", "password": "yanlis"}  # pragma: allowlist secret
+111	        right = {"email": "ayse@test.edu", "password": "Guclu.Parola1"}  # pragma: allowlist secret
+112	        for _ in range(5):
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\accounts\tests.py:74:21
-73	        self.client = APIClient()
-74	        self.admin = User.objects.create_user(username="admin", email="admin@test.edu", password="x", role=Role.ADMIN)
-75	        self.student = User.objects.create_user(username="ogr", email="ogr@test.edu", password="x")
+   Location: .\accounts\tests.py:126:21
+125	        self.client = APIClient()
+126	        self.admin = User.objects.create_user(username="admin", email="admin@test.edu", password="x", role=Role.ADMIN)
+127	        self.student = User.objects.create_user(username="ogr", email="ogr@test.edu", password="x")
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\accounts\tests.py:75:23
-74	        self.admin = User.objects.create_user(username="admin", email="admin@test.edu", password="x", role=Role.ADMIN)
-75	        self.student = User.objects.create_user(username="ogr", email="ogr@test.edu", password="x")
-76	
+   Location: .\accounts\tests.py:127:23
+126	        self.admin = User.objects.create_user(username="admin", email="admin@test.edu", password="x", role=Role.ADMIN)
+127	        self.student = User.objects.create_user(username="ogr", email="ogr@test.edu", password="x")
+128	
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
@@ -135,10 +164,10 @@ Test results:
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
-   Location: .\reports\management\commands\seed_demo.py:16:16
-15	
-16	DEMO_PASSWORD = "Kampus.2026"
-17	
+   Location: .\reports\management\commands\seed_demo.py:17:16
+16	# NFR-13: Demo parolası gizli değildir (README'de yazılıdır); yalnızca yerel demo hesapları içindir.
+17	DEMO_PASSWORD = "Kampus.2026"  # pragma: allowlist secret
+18	
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
@@ -195,102 +224,92 @@ Test results:
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:193:16
-192	        self.assertEqual(res.status_code, 404)
-193	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
-194	        self.client.force_authenticate(board)
+   Location: .\reports\tests.py:205:16
+204	        self.assertEqual(res.status_code, 404)
+205	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
+206	        self.client.force_authenticate(board)
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:378:16
-377	        high = self.create(title="Yüksek öncelikli sorun")
-378	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
-379	        Assessment.objects.create(report=high, reviewer=board, urgency=5, impact=5)
+   Location: .\reports\tests.py:446:16
+445	        high = self.create(title="Yüksek öncelikli sorun")
+446	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
+447	        Assessment.objects.create(report=high, reviewer=board, urgency=5, impact=5)
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:392:20
-391	            board = User.objects.create_user(
-392	                username=f"kurul{i}", email=f"kurul{i}@test.edu", password="x", role=Role.BOARD_MEMBER
-393	            )
-394	            Assessment.objects.create(report=report, reviewer=board, urgency=urgency, impact=impact)
-395	        supporters = [User(username=f"d{i}", email=f"d{i}@test.edu") for i in range(20)]
+   Location: .\reports\tests.py:460:20
+459	            board = User.objects.create_user(
+460	                username=f"kurul{i}", email=f"kurul{i}@test.edu", password="x", role=Role.BOARD_MEMBER
+461	            )
+462	            Assessment.objects.create(report=report, reviewer=board, urgency=urgency, impact=impact)
+463	        supporters = [User(username=f"d{i}", email=f"d{i}@test.edu") for i in range(20)]
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:426:16
-425	        self.assertEqual(self.ranking(), [(newer.pk, 1.0), (older.pk, 0.0)])
-426	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
-427	        self.client.force_authenticate(board)
+   Location: .\reports\tests.py:494:16
+493	        self.assertEqual(self.ranking(), [(newer.pk, 1.0), (older.pk, 0.0)])
+494	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
+495	        self.client.force_authenticate(board)
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:440:16
-439	        newer = self.create(title="Destekli bildirim")
-440	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
-441	        Assessment.objects.create(report=older, reviewer=board, urgency=1, impact=1)
+   Location: .\reports\tests.py:508:16
+507	        newer = self.create(title="Destekli bildirim")
+508	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
+509	        Assessment.objects.create(report=older, reviewer=board, urgency=1, impact=1)
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:453:16
-452	        self.assertEqual(res.data["board_score"], 0)
-453	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
-454	        Assessment.objects.create(report=report, reviewer=board, urgency=1, impact=1)
-
---------------------------------------------------
->> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
-   Severity: Medium   Confidence: Medium
-   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
-   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b108_hardcoded_tmp_directory.html
-   Location: .\reports\tests.py:461:34
-460	class MediaTests(BaseReportTest):
-461	    @override_settings(MEDIA_ROOT="/tmp/kampusses-test-media")
-462	    def test_upload_rules(self):
+   Location: .\reports\tests.py:521:16
+520	        self.assertEqual(res.data["board_score"], 0)
+521	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
+522	        Assessment.objects.create(report=report, reviewer=board, urgency=1, impact=1)
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:494:15
-493	        # Aynı adres farklı yazılsa da tek e-posta gider.
-494	        twin = User.objects.create_user(username="ikiz", email="OGR2@test.edu ", password="x")
-495	        Support.objects.create(report=report, user=twin)
+   Location: .\reports\tests.py:699:15
+698	        # Aynı adres farklı yazılsa da tek e-posta gider.
+699	        twin = User.objects.create_user(username="ikiz", email="OGR2@test.edu ", password="x")
+700	        Support.objects.create(report=report, user=twin)
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:600:16
-599	        Support.objects.create(report=report, user=self.student)  # Bildiren kendi kaydını destekledi.
-600	        blank = User.objects.create_user(username="bos", email="", password="x")
-601	        Support.objects.create(report=report, user=blank)
+   Location: .\reports\tests.py:805:16
+804	        Support.objects.create(report=report, user=self.student)  # Bildiren kendi kaydını destekledi.
+805	        blank = User.objects.create_user(username="bos", email="", password="x")
+806	        Support.objects.create(report=report, user=blank)
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
-   Location: .\reports\tests.py:636:16
-635	    def test_assessment_not_readable_after_withdraw_or_hide(self):
-636	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
-637	        withdrawn = self.create()
+   Location: .\reports\tests.py:841:16
+840	    def test_assessment_not_readable_after_withdraw_or_hide(self):
+841	        board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
+842	        withdrawn = self.create()
 
 --------------------------------------------------
 >> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'x'
@@ -325,20 +344,20 @@ Test results:
 --------------------------------------------------
 
 Code scanned:
-	Total lines of code: 2456
+	Total lines of code: 2918
 	Total lines skipped (#nosec): 0
 	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 2
 
 Run metrics:
 	Total issues (by severity):
 		Undefined: 0
-		Low: 31
-		Medium: 1
+		Low: 33
+		Medium: 0
 		High: 0
 	Total issues (by confidence):
 		Undefined: 0
 		Low: 0
-		Medium: 32
+		Medium: 33
 		High: 0
 Files skipped (0):
 [main]	INFO	profile include tests: None
