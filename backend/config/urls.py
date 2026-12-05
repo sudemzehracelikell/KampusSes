@@ -1,5 +1,3 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
@@ -30,10 +28,10 @@ api_patterns = [
     path("", include(router.urls)),
 ]
 
+# NFR-12: Yüklenen dosyalar /media/ altından doğrudan sunulmaz. Her dosya, erişim yetkisini
+# kontrol eden /api/media/<id>/file/ adresinden indirilir; gizlenen veya geri çekilen
+# kaydın dosyasına bağlantıyı bilen biri de erişemez.
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include(api_patterns)),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

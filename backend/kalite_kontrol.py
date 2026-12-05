@@ -14,7 +14,9 @@ Kapılar ve eşikler (Faz 2 raporu, bölüm 4 ve 6):
     K4  NFR-05b McCabe   : fonksiyon başına karmaşıklık en fazla 10
     K4  Bandit           : yüksek önem dereceli güvenlik bulgusu 0
     K4  pip-audit        : kullanılan paketlerde bilinen güvenlik açığı 0
+    K4  NFR-13 Sır tarama: git'e giden dosyalarda gizli anahtar / parola 0 (detect-secrets)
 """
+import json
 import os
 import platform
 # Bandit B404 gerekçesi: yalnızca sabit, projeye ait komutlar çalıştırılır.
@@ -35,13 +37,15 @@ MAX_COMPLEXITY = CONFIG["tool"]["ruff"]["lint"]["mccabe"]["max-complexity"]
 state = {"tests_ok": False}
 
 
-def run(args):
-    """Komutu kabuk kullanmadan çalıştırır; (çıkış kodu, çıktı) döner."""
+def run(args, cwd=BASE_DIR, stdout_only=False):
+    """Komutu kabuk kullanmadan çalıştırır; (çıkış kodu, çıktı) döner. stdout_only: uyarılar çıktıya karışmaz."""
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"}
     # Bandit B603 gerekçesi: kabuk kullanılmaz, argümanlar sabit listedir, kullanıcı girdisi yoktur.
     result = subprocess.run(  # nosec B603
-        args, cwd=BASE_DIR, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env
+        args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env
     )
+    if stdout_only and result.returncode == 0:  # Hata durumunda ayrıntı için uyarılar da döner.
+        return result.returncode, result.stdout or ""
     return result.returncode, (result.stdout or "") + (result.stderr or "")
 
 
@@ -110,6 +114,51 @@ def check_pip_audit():
     return False, f"{found} bilinen açık; etkilenen paketler: {', '.join(packages) or 'çıktıya bakın'} (hedef 0)"
 
 
+# Sır taramasında yalnızca araçların ürettiği kalite raporları atlanır (testlerden alıntı içerirler).
+# Testlerdeki uydurma parolalar satır sonundaki "pragma: allowlist secret" notuyla tek tek işaretlenir.
+SECRETS_EXCLUDE = r"(^|[\\/])kalite_raporlari[\\/]"
+
+
+def repository_files():
+    """git'e gidecek dosyalar: izlenenler ve henüz eklenmemiş yeniler (.gitignore'dakiler hariç)."""
+    # -z: Türkçe karakterli dosya adları kaçış karakterine çevrilmeden, olduğu gibi gelir.
+    git_args = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    code, out = run(git_args, cwd=BASE_DIR.parent, stdout_only=True)
+    if code != 0:
+        return None
+    return [name for name in out.split("\0") if name and (BASE_DIR.parent / name).is_file()]
+
+
+def parse_secrets(output):
+    """detect-secrets JSON çıktısından bulguları 'dosya:satır (tür)' listesi olarak döner."""
+    data = json.loads(output)
+    return [
+        f"{path}:{item['line_number']} ({item['type']})"
+        for path, items in sorted(data.get("results", {}).items())
+        for item in items
+    ]
+
+
+def check_secrets():
+    # Depo kökünden çalışır; git'e gidecek dosyalar taranır.
+    # .env, venv ve veritabanı .gitignore'da olduğu için taranmaz.
+    files = repository_files()
+    code, out = (1, "git dosya listesi alınamadı") if files is None else run(
+        [PY, "-m", "detect_secrets", "scan", "--exclude-files", SECRETS_EXCLUDE, *files],
+        cwd=BASE_DIR.parent,
+        stdout_only=True,
+    )
+    try:
+        findings = parse_secrets(out) if code == 0 else None
+    except ValueError:
+        findings = None
+    if findings is None:
+        save("7_sir_tarama.txt", out)
+        return False, "tarama çalışmadı; ayrıntı: 7_sir_tarama.txt"
+    save("7_sir_tarama.txt", "\n".join(findings) or "Bulgu yok.")
+    return not findings, f"{len(findings)} olası gizli anahtar / parola (hedef 0)"
+
+
 GATES = [
     ("K3", "Testler", check_tests),
     ("K3", "NFR-05a Test kapsamı", check_coverage),
@@ -117,6 +166,7 @@ GATES = [
     ("K4", "NFR-05b McCabe karmaşıklığı", check_complexity),
     ("K4", "Bandit güvenlik taraması", check_bandit),
     ("K4", "pip-audit paket açıkları", check_pip_audit),
+    ("K4", "NFR-13 Sır taraması", check_secrets),
 ]
 
 

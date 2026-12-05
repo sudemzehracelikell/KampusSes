@@ -40,7 +40,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
-        domains = getattr(settings, "ALLOWED_EMAIL_DOMAINS", [])
+        domains = [domain.lower() for domain in getattr(settings, "ALLOWED_EMAIL_DOMAINS", [])]
         if domains and value.split("@")[-1] not in domains:
             raise serializers.ValidationError(
                 "Yalnızca üniversite e-posta adresleriyle kayıt olunabilir: " + ", ".join(domains)

@@ -391,6 +391,18 @@ a:hover {
   transition: all var(--transition-base);
 }
 
+/* Açılan listenin zemini tarayıcıdan gelir (Windows'ta beyaz); yazı da beyaz olduğu için
+   seçenekler okunmuyordu. Liste koyu temayla çizilir ve seçeneklere koyu zemin verilir. */
+.form-select {
+  color-scheme: dark;
+}
+
+.form-select option,
+.form-select optgroup {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
 .form-input:focus,
 .form-textarea:focus,
 .form-select:focus {

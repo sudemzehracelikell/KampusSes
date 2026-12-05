@@ -1,11 +1,27 @@
 from django.contrib import admin
+from django.urls import reverse
+from django.utils.html import format_html
 
 from .models import Category, EmailNotification, Report, ReportMedia, StatusUpdate, Tag
 
 
 class ReportMediaInline(admin.TabularInline):
+    # NFR-12: Dosyalar /media/ altından sunulmaz; Admin eki yetki kontrollü indirme adresinden açar.
     model = ReportMedia
     extra = 0
+    fields = ("open_file", "uploaded_at")
+    readonly_fields = ("open_file", "uploaded_at")
+
+    def has_add_permission(self, request, obj=None):
+        # Ek, içerik ve 3 ek sınırı kontrolü yapılan site üzerinden eklenir; panelde yalnızca açılır / silinir.
+        return False
+
+    @admin.display(description="dosya")
+    def open_file(self, obj):
+        if not obj.pk:
+            return "-"
+        url = reverse("media-download", args=[obj.pk])
+        return format_html('<a href="{}" target="_blank" rel="noopener">ek-{}.{} (aç)</a>', url, obj.pk, obj.extension)
 
 
 class StatusUpdateInline(admin.TabularInline):

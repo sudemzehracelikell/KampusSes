@@ -1,8 +1,10 @@
+import uuid
 from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class ReportStatus(models.TextChoices):
@@ -98,6 +100,36 @@ class Report(models.Model):
         return self.status in ReportStatus.closed()
 
 
+def _is_webp(head):
+    return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+
+
+# NFR-12: Dosyanın ilk baytları (imza) uzantısıyla uyuşmalı; adı .png olan metin dosyası kabul edilmez.
+FILE_SIGNATURES = {
+    "jpg": lambda head: head[:3] == b"\xff\xd8\xff",
+    "jpeg": lambda head: head[:3] == b"\xff\xd8\xff",
+    "png": lambda head: head[:8] == b"\x89PNG\r\n\x1a\n",
+    "webp": _is_webp,
+    "pdf": lambda head: head[:5] == b"%PDF-",
+}
+
+
+def _read_head(file, size=12):
+    """Dosyanın ilk baytlarını okur; kapalı dosyayı (ör. Admin'de kayıtlı ek) okuduktan sonra yine kapatır."""
+    was_closed = getattr(file, "closed", False)
+    if was_closed:
+        file.open("rb")
+    try:
+        position = file.tell()
+        file.seek(0)
+        head = file.read(size)
+        file.seek(position)
+        return head
+    finally:
+        if was_closed:
+            file.close()
+
+
 def validate_upload(file):
     ext = Path(file.name).suffix.lower().lstrip(".")
     if ext not in settings.ALLOWED_UPLOAD_EXTENSIONS:
@@ -106,11 +138,21 @@ def validate_upload(file):
         )
     if file.size > settings.MAX_UPLOAD_SIZE_BYTES:
         raise ValidationError(f"Dosya en fazla {settings.MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)} MB olabilir.")
+    check = FILE_SIGNATURES.get(ext)
+    if check is None or not check(_read_head(file)):
+        raise ValidationError("Dosyanın içeriği uzantısıyla uyuşmuyor. Gerçek bir JPG, PNG, WEBP veya PDF yükleyin.")
+
+
+def report_media_path(instance, filename):
+    """NFR-12: Dosya sunucuda kullanıcının verdiği adla değil, tahmin edilemeyen rastgele bir adla saklanır."""
+    ext = Path(filename).suffix.lower().lstrip(".")
+    suffix = f".{ext}" if ext in settings.ALLOWED_UPLOAD_EXTENSIONS else ""
+    return f"reports/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{suffix}"
 
 
 class ReportMedia(models.Model):
     report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="media")
-    file = models.FileField(upload_to="reports/%Y/%m/", validators=[validate_upload])
+    file = models.FileField(upload_to=report_media_path, validators=[validate_upload])
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -118,8 +160,12 @@ class ReportMedia(models.Model):
         verbose_name_plural = "ekler"
 
     @property
+    def extension(self):
+        return Path(self.file.name).suffix.lower().lstrip(".")
+
+    @property
     def is_image(self):
-        return Path(self.file.name).suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+        return self.extension in {"jpg", "jpeg", "png", "webp"}
 
 
 class StatusUpdate(models.Model):

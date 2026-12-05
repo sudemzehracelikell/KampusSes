@@ -91,7 +91,7 @@ python manage.py test
 
 ## Kalite kontrolü (K3 ve K4 kalite kapıları)
 
-Testleri, test kapsamını (coverage), kod kontrolünü ve karmaşıklığı (Ruff), güvenlik taramasını (Bandit) ve paket açıklarını (pip-audit) tek komutla çalıştırır:
+Testleri, test kapsamını (coverage), kod kontrolünü ve karmaşıklığı (Ruff), güvenlik taramasını (Bandit), paket açıklarını (pip-audit) ve depodaki gizli anahtar / parola taramasını (detect-secrets) tek komutla çalıştırır:
 
 ```bash
 cd backend
@@ -134,8 +134,9 @@ Tüm uçlar `/api/` altındadır. Kimlik doğrulama: `Authorization: Token <toke
 | `GET/PATCH/DELETE reports/{id}/` | Detay / düzenle / geri çek (Admin için gizle) |
 | `GET reports/similar/?category=&location=` | Benzer açık bildirimler |
 | `POST reports/{id}/status/` | Durum güncelle (birim personeli) |
-| `POST reports/{id}/assign/` | Başka birime aktar (birim personeli) |
-| `POST reports/{id}/media/` | Dosya ekle |
+| `POST reports/{id}/assign/` | Başka birime aktar (birim personeli, gerekçe zorunlu) |
+| `POST reports/{id}/media/` | Dosya ekle (JPG/JPEG, PNG, WEBP, PDF; en fazla 3 ek, ek başına 5 MB; içerik kontrol edilir) |
+| `GET media/{id}/file/` | Eki indir (yetki kontrollü; dosyalar `/media/` altından doğrudan sunulmaz) |
 | `POST/DELETE reports/{id}/support/` | Destek ver / geri al |
 | `GET/POST reports/{id}/comments/`, `DELETE comments/{id}/` | Yorumlar |
 | `GET/PUT reports/{id}/assessment/` | Kurul değerlendirmesi |

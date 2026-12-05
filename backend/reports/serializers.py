@@ -1,3 +1,4 @@
+from django.urls import reverse
 from rest_framework import serializers
 
 from accounts.serializers import PublicUserSerializer
@@ -27,12 +28,27 @@ class UnitRefSerializer(serializers.ModelSerializer):
 
 
 class ReportMediaSerializer(serializers.ModelSerializer):
+    """
+    NFR-12: Dosyanın sunucudaki yolu verilmez. 'file' alanı, her istekte erişim yetkisini
+    kontrol eden indirme adresidir (gizlenen / geri çekilen kaydın dosyası herkese açılmaz).
+    """
+
+    file = serializers.SerializerMethodField()
+    name = serializers.SerializerMethodField()
     is_image = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = ReportMedia
-        fields = ["id", "file", "is_image", "uploaded_at"]
+        fields = ["id", "file", "name", "is_image", "uploaded_at"]
         read_only_fields = ["id", "is_image", "uploaded_at"]
+
+    def get_file(self, obj):
+        url = reverse("media-download", args=[obj.pk])
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request else url
+
+    def get_name(self, obj):
+        return f"ek-{obj.pk}.{obj.extension}"
 
 
 class StatusUpdateSerializer(serializers.ModelSerializer):
@@ -137,9 +153,17 @@ class ReportWriteSerializer(serializers.ModelSerializer):
         return value
 
     def validate_description(self, value):
+        # FR-04: Açıklama boş olamaz (uzunluk sınırı yok).
         value = value.strip()
-        if len(value) < 10:
-            raise serializers.ValidationError("Açıklama en az 10 karakter olmalıdır.")
+        if not value:
+            raise serializers.ValidationError("Açıklama boş olamaz.")
+        return value
+
+    def validate_location(self, value):
+        # FR-04: Konum boş olamaz.
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Konum boş olamaz.")
         return value
 
     def validate_tags(self, value):
