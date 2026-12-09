@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Asıl kapı: PR'ın birleşmesini bu iş belirler (K3 ve K4).
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DEBUG: "True"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      # K4: hata (F) ve McCabe (C90) kuralları PR'ı engeller.
+      - name: Ruff (F, C90)
+        run: ruff check --select F,C90 .
+      # Uzun satır uyarıları (E501) Faz 4'te ayrıca temizlenecek; şimdilik engellemez.
+      - name: Ruff (tüm kurallar, bilgi amaçlı)
+        run: ruff check . || true
+      # K3: kapsam %70 altına düşerse kalır (eşik backend/pyproject.toml içinde).
+      - name: Testler ve kapsam
+        run: |
+          coverage run manage.py test
+          coverage report
+      - name: pip-audit (bilgi amaçlı)
+        run: pip-audit -r requirements.txt || true
+
+  # Bilgi amaçlı: aynı testler PostgreSQL üzerinde. Bilinen sorun: reports.tests.MediaTests içindeki
+  # response.close() çağrısı PostgreSQL'de bağlantıyı kapatıyor (12 test "connection is closed" verir).
+  backend-postgres:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: kampusses
+          POSTGRES_USER: kampusses
+          POSTGRES_PASSWORD: ci-test-sifresi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kampusses -d kampusses"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DEBUG: "True"
+      DB_NAME: kampusses
+      DB_USER: kampusses
+      DB_PASSWORD: ci-test-sifresi
+      DB_HOST: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python manage.py test

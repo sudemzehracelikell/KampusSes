@@ -168,3 +168,18 @@ Faz 1 analizinde bulunan sorunlar şöyle giderildi:
 | B8 – requirements.txt eksikti | Tüm bağımlılıklar sürümleriyle listelendi. |
 | B9 – İsimlendirme tutarsızdı | Tüm modeller Django isimlendirme kurallarına göre yeniden adlandırıldı. |
 | Ek – Frontend'de XSS riski vardı | Kullanıcı verisi HTML'e eklenmeden önce kaçışlanıyor (`escapeHtml`). |
+
+## Yayın (Render) ve Docker
+
+### Docker ile tek komut
+```bash
+docker compose up --build
+```
+Frontend http://localhost:3000, API http://localhost:8000/api, yönetim paneli http://localhost:8000/admin/. Demo kullanıcıları yukarıdaki tablodaki gibidir.
+
+### Render'a yayınlama
+1. Render panelinde **New > Blueprint** ile bu depoyu seçin (`render.yaml` okunur).
+2. İki değer sorulur: `CORS_ALLOWED_ORIGINS` (frontend adresi, örn. `https://kampusses-web.onrender.com`) ve `API_URL` (backend adresi + `/api`, örn. `https://kampusses-api.onrender.com/api`).
+3. Yayından sonra duman testi: `python scripts/smoke_test.py <API_URL> <frontend adresi>`.
+
+Ücretsiz plan kısıtları: servis 15 dakika trafik almazsa uykuya geçer (ilk istek ~1 dk sürer), yüklenen ekler yeniden başlatmada silinir, SMTP portları kapalıdır (e-postalar konsola yazılır), ücretsiz veritabanı 30 gün sonra silinir. Giriş kilidi (FR-17) işçi belleğinde tutulduğu için gunicorn tek işçiyle çalışır.

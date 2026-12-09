@@ -1,0 +1,54 @@
+# KampüsSes — Render Blueprint (NFR-09, NFR-13).
+# Kullanım: Render panelinde New > Blueprint > bu depoyu seç. Sorulan 2 değeri gir (README "Yayın" bölümü).
+databases:
+  - name: kampusses-db
+    plan: free
+    databaseName: kampusses
+    user: kampusses
+
+services:
+  # --- Backend (Django + DRF) ---
+  - type: web
+    name: kampusses-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    # Tek işçi: giriş kilidi (FR-17) sayaçları işçi belleğinde tutulur, birden fazla işçi sayacı bölerdi.
+    startCommand: >-
+      python manage.py migrate --noinput &&
+      if [ "$SEED_DEMO" = "true" ]; then python manage.py seed_demo; fi &&
+      gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /api/units/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kampusses-db
+          property: connectionString
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com
+      - key: SEED_DEMO
+        value: "true"
+      # Frontend adresi, örn. https://kampusses-web.onrender.com (sonunda / olmadan)
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+
+  # --- Frontend (statik site) ---
+  - type: web
+    name: kampusses-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: echo "window.KAMPUSSES_API_URL = '$API_URL';" > config.js
+    staticPublishPath: .
+    envVars:
+      # Backend adresi + /api, örn. https://kampusses-api.onrender.com/api
+      - key: API_URL
+        sync: false
