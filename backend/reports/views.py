@@ -99,7 +99,7 @@ class ReportViewSet(viewsets.ModelViewSet):
     filterset_class = ReportFilter
     search_fields = ["title", "description", "location"]
     ordering_fields = ["created_at", "support_count", "priority_score"]
-    ordering = ["-created_at"]
+    ordering = ["-created_at", "-id"]
     http_method_names = ["get", "post", "patch", "delete"]
 
     def get_queryset(self):
