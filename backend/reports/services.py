@@ -5,9 +5,12 @@ tutulduğu için hem test etmesi hem de değiştirmesi kolaydır.
 import logging
 
 from django.db import transaction
-from django.db.models import Avg, Count, ExpressionWrapper, F, FloatField, Value
+from django.db.models import Avg, Count, ExpressionWrapper, F, FloatField, IntegerField, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+
+from interactions.models import Comment, Support
+from prioritization.models import Assessment
 
 from . import notifications
 from .models import Report, ReportMedia, ReportStatus, StatusUpdate
@@ -48,14 +51,30 @@ def user_manages_report(user, report):
     )
 
 
+def _count_subquery(model):
+    """Bildirim başına satır sayısı; JOIN yerine bağımsız alt sorgu (çarpım ve GROUP BY yok)."""
+    return Coalesce(
+        Subquery(
+            model.objects.filter(report=OuterRef("pk")).order_by().values("report").annotate(n=Count("pk")).values("n"),
+            output_field=IntegerField(),
+        ),
+        Value(0),
+    )
+
+
 def with_priority(queryset):
     """Listeye destek sayısı, kurul ortalaması ve öncelik skoru ekler."""
-    board_avg = Avg(
-        ExpressionWrapper((F("assessments__urgency") + F("assessments__impact")) / 2.0, output_field=FloatField())
+    board_avg = Subquery(
+        Assessment.objects.filter(report=OuterRef("pk"))
+        .order_by()
+        .values("report")
+        .annotate(avg=Avg(ExpressionWrapper((F("urgency") + F("impact")) / 2.0, output_field=FloatField())))
+        .values("avg"),
+        output_field=FloatField(),
     )
     return queryset.annotate(
-        support_count=Count("supports", distinct=True),
-        comment_count=Count("comments", distinct=True),
+        support_count=_count_subquery(Support),
+        comment_count=_count_subquery(Comment),
         board_score=Coalesce(board_avg, Value(0.0), output_field=FloatField()),
     ).annotate(
         priority_score=ExpressionWrapper(
