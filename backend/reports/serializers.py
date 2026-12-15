@@ -59,7 +59,17 @@ class StatusUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = StatusUpdate
-        fields = ["id", "user", "old_status", "old_status_display", "new_status", "new_status_display", "unit", "note", "created_at"]
+        fields = [
+            "id",
+            "user",
+            "old_status",
+            "old_status_display",
+            "new_status",
+            "new_status_display",
+            "unit",
+            "note",
+            "created_at",
+        ]
 
     def get_old_status_display(self, obj):
         return ReportStatus(obj.old_status).label if obj.old_status else ""
@@ -110,32 +120,49 @@ class ReportDetailSerializer(ReportListSerializer):
         user = self._user()
         return bool(user and user.is_authenticated and obj.supports.filter(user=user).exists())
 
-    def get_permissions(self, obj):
-        """Frontend'in hangi butonları göstereceğine karar vermesi için. Asıl kontrol backend'dedir."""
-        from prioritization.models import Assessment
-
+    def _report_permissions(self, obj, user):
         from .services import ALLOWED_TRANSITIONS, user_manages_report
 
-        user = self._user()
-        # FR-06: Geri çekilen kayıt yalnızca okunur; hiçbir işlem butonu gösterilmez.
-        authed = bool(user and user.is_authenticated) and not obj.is_withdrawn
-        is_owner = authed and obj.created_by_id == user.pk
-        manages = authed and user_manages_report(user, obj)
+        is_owner = bool(user and obj.created_by_id == user.pk)
+        is_admin = bool(user and user.is_admin_role)
+        owner_can_edit = is_owner and obj.status in ReportStatus.editable_by_owner()
+        manages = bool(user and user_manages_report(user, obj))
+
         return {
-            "can_edit": bool(is_owner and obj.status in ReportStatus.editable_by_owner()) or (authed and user.is_admin_role),
-            # Sahibi (Admin dahil) yalnızca Yeni/Atandı kaydını geri çeker; Admin başkasının kaydını gizler.
-            "can_delete": bool(is_owner and obj.status in ReportStatus.editable_by_owner())
-            or bool(authed and user.is_admin_role and not is_owner),
-            "can_manage": bool(manages and not obj.is_closed),
+            "can_edit": owner_can_edit or is_admin,
+            "can_delete": owner_can_edit or (is_admin and not is_owner),
+            "can_manage": manages and not obj.is_closed,
             "allowed_transitions": sorted(ALLOWED_TRANSITIONS[obj.status]) if manages else [],
-            "can_support": bool(authed and not obj.is_closed),
-            "can_comment": bool(authed and not obj.is_closed),
-            "can_assess": bool(authed and user.is_board_member and not obj.is_closed),
-            "my_assessment": (
-                Assessment.objects.filter(report=obj, reviewer=user).values("urgency", "impact", "note").first()
-                if authed and user.is_board_member
-                else None
-            ),
+        }
+
+    def _assessment_permissions(self, obj, user):
+        from prioritization.models import Assessment
+
+        assessment = None
+        is_member = bool(user and user.is_board_member)
+        if is_member:
+            assessment = (
+                Assessment.objects.filter(report=obj, reviewer=user)
+                .values("urgency", "impact", "note")
+                .first()
+            )
+
+        return {
+            "can_assess": is_member and not obj.is_closed,
+            "my_assessment": assessment,
+        }
+
+    def get_permissions(self, obj):
+        user = self._user()
+        if not user or not user.is_authenticated or obj.is_withdrawn:
+            user = None
+
+        can_interact = bool(user and not obj.is_closed)
+        return {
+            **self._report_permissions(obj, user),
+            "can_support": can_interact,
+            "can_comment": can_interact,
+            **self._assessment_permissions(obj, user),
         }
 
 

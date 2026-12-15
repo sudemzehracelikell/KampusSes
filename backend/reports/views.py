@@ -4,7 +4,8 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, mixins, parsers, status, viewsets
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authentication import SessionAuthentication
+from accounts.authentication import ExpiringTokenAuthentication
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -103,7 +104,9 @@ class ReportViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete"]
 
     def get_queryset(self):
-        qs = Report.objects.select_related("category__default_unit", "assigned_unit", "created_by").prefetch_related("tags")
+        qs = Report.objects.select_related("category__default_unit", "assigned_unit", "created_by").prefetch_related(
+            "tags"
+        )
         user = self.request.user
         is_admin = user.is_authenticated and user.is_admin_role
         if not is_admin:
@@ -117,7 +120,10 @@ class ReportViewSet(viewsets.ModelViewSet):
         else:
             # FR-06: Geri çekilen kayıt listelerde görünmez ve üzerinde işlem yapılamaz.
             qs = qs.filter(is_withdrawn=False)
-        return services.with_priority(qs).distinct()
+        qs = services.with_priority(qs)
+        if self.action == "list" and not self.request.query_params:
+            return qs
+        return qs.distinct()
 
     def get_permissions(self):
         if self.action in {"list", "retrieve", "similar"}:
@@ -210,7 +216,11 @@ class ReportViewSet(viewsets.ModelViewSet):
         serializer = StatusChangeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         _, error = self._business(
-            services.change_status, report, request.user, serializer.validated_data["status"], serializer.validated_data["note"]
+            services.change_status,
+            report,
+            request.user,
+            serializer.validated_data["status"],
+            serializer.validated_data["note"],
         )
         return error or self._detail(report)
 
@@ -221,7 +231,11 @@ class ReportViewSet(viewsets.ModelViewSet):
         serializer = ReassignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         _, error = self._business(
-            services.reassign, report, request.user, serializer.validated_data["unit"], serializer.validated_data.get("note", "")
+            services.reassign,
+            report,
+            request.user,
+            serializer.validated_data["unit"],
+            serializer.validated_data.get("note", ""),
         )
         return error or self._detail(report)
 
@@ -230,7 +244,9 @@ class ReportViewSet(viewsets.ModelViewSet):
         report = self.get_object()
         self._check_owner_can_edit(report)
         if report.media.count() >= services.MAX_ATTACHMENTS:  # Dosyayı okumadan önce hızlı ret.
-            return Response({"detail": "Bir bildirime en fazla 3 dosya eklenebilir."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "Bir bildirime en fazla 3 dosya eklenebilir."}, status=status.HTTP_400_BAD_REQUEST
+            )
         serializer = MediaUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # Sınır ve kayıt durumu kilit altında tekrar kontrol edilir (eşzamanlı yüklemeler).
@@ -264,7 +280,7 @@ class ReportMediaViewSet(mixins.DestroyModelMixin, viewsets.GenericViewSet):
         methods=["get"],
         url_path="file",
         permission_classes=[AllowAny],
-        authentication_classes=[TokenAuthentication, SessionAuthentication],
+        authentication_classes=[ExpiringTokenAuthentication, SessionAuthentication],
     )
     def download(self, request, pk=None):
         media = get_object_or_404(self._visible_media(), pk=pk)

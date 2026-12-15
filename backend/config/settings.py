@@ -136,8 +136,10 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
+    "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "0")),
+    "DEFAULT_THROTTLE_RATES": {"login": "20/min"},
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "accounts.authentication.ExpiringTokenAuthentication",
     ],
     # Varsayılan: kimlik doğrulama zorunlu. Herkese açık uçlar bunu açıkça gevşetir.
     "DEFAULT_PERMISSION_CLASSES": [
@@ -176,6 +178,7 @@ ALLOWED_EMAIL_DOMAINS = [
     domain.lower() for domain in env_list("ALLOWED_EMAIL_DOMAINS", DEFAULT_ALLOWED_EMAIL_DOMAINS)
 ] or ([] if DEBUG else [DEFAULT_ALLOWED_EMAIL_DOMAINS])
 LOGIN_MAX_FAILED_ATTEMPTS = 5
+TOKEN_TTL_HOURS = 24
 LOGIN_LOCKOUT_SECONDS = 15 * 60
 MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024
 ALLOWED_UPLOAD_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "pdf"]

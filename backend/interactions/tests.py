@@ -37,15 +37,24 @@ class CommentTests(BaseReportTest):
         self.assertEqual(res.status_code, 201)
         self.assertTrue(res.data["is_official"])
         self.client.force_authenticate(self.other)
-        res = self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "Ben de yaşıyorum.", "is_official": True}, format="json")
+        res = self.client.post(
+            f"/api/reports/{report.pk}/comments/", {"text": "Ben de yaşıyorum.", "is_official": True}, format="json"
+        )
         self.assertFalse(res.data["is_official"])  # İstemci bu alanı belirleyemez.
 
     def test_comment_validation_and_delete_rules(self):
         report = self.create()
         self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "  "}, format="json").status_code, 400)
-        self.assertEqual(self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "a" * 1001}, format="json").status_code, 400)
-        comment_id = self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "Yorum"}, format="json").data["id"]
+        self.assertEqual(
+            self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "  "}, format="json").status_code, 400
+        )
+        self.assertEqual(
+            self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "a" * 1001}, format="json").status_code,
+            400,
+        )
+        comment_id = self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "Yorum"}, format="json").data[
+            "id"
+        ]
         self.client.force_authenticate(self.student)
         self.assertEqual(self.client.delete(f"/api/comments/{comment_id}/").status_code, 403)
         self.client.force_authenticate(self.other)
@@ -55,13 +64,18 @@ class CommentTests(BaseReportTest):
         report = self.create()
         services.change_status(report, self.manager, ReportStatus.REJECTED, "Mükerrer")
         self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "Geç kaldım"}, format="json").status_code, 403)
+        self.assertEqual(
+            self.client.post(f"/api/reports/{report.pk}/comments/", {"text": "Geç kaldım"}, format="json").status_code,
+            403,
+        )
 
 
 class AssessmentTests(BaseReportTest):
     def setUp(self):
         super().setUp()
-        self.board = User.objects.create_user(username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER)
+        self.board = User.objects.create_user(
+            username="kurul", email="kurul@test.edu", password="x", role=Role.BOARD_MEMBER
+        )
 
     def test_only_board_members_can_assess(self):
         report = self.create()

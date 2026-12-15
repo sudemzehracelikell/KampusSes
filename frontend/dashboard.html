@@ -54,7 +54,18 @@
         async function init() {
             if (!auth.requireAuth()) return;
             // Rol Admin tarafından değiştirilmiş olabilir; güncel bilgiyi sunucudan al.
-            try { auth.updateUser(await api.me()); updateNavigation(); } catch { return; }
+            try {
+                auth.updateUser(await api.me());
+                updateNavigation();
+            } catch (error) {
+                if (error.status === 401) {
+                    auth.clear();
+                    window.location.replace('auth.html?next=dashboard.html');
+                    return;
+                }
+                el('myReports').textContent = 'Panel yüklenemedi. Lütfen sayfayı yenileyin.';
+                return;
+            }
 
             const user = auth.currentUser;
             el('welcomeMessage').textContent = `Hoş geldiniz, ${user.username}!`;

@@ -151,6 +151,7 @@
 
         el('reportForm').addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (el('submitBtn').disabled) return;
             const errorEl = el('formError');
             errorEl.textContent = '';
             const data = {
@@ -168,6 +169,7 @@
             const fileError = validateFiles(files);
             if (fileError) { errorEl.textContent = fileError; return; }
 
+            el('submitBtn').disabled = true;
             showLoading();
             try {
                 const report = reportId ? await api.updateReport(reportId, data) : await api.createReport(data);
@@ -176,12 +178,14 @@
                         await api.uploadMedia(report.id, file);
                     }
                 } catch (uploadError) {
-                    // Bildirim kaydedildi; yalnızca dosya yüklenemedi. Kullanıcı detay sayfasından tekrar deneyebilir.
-                    showToast(`Bildirim kaydedildi ama dosya yüklenemedi: ${uploadError.message}`, 'warning', 6000);
+                    showToast(`Bildirim kaydedildi ancak dosya yüklenemedi: ${uploadError.message}`, 'warning', 6000);
+                    setTimeout(() => { window.location.href = `report-detail.html?id=${report.id}`; }, 6000);
+                    return;
                 }
                 showToast(reportId ? 'Bildirim güncellendi.' : `Bildiriminiz alındı. Takip numarası: #${report.id}`, 'success', 4000);
                 setTimeout(() => { window.location.href = `report-detail.html?id=${report.id}`; }, 800);
             } catch (error) {
+                el('submitBtn').disabled = false;
                 errorEl.textContent = error.message;
             } finally {
                 hideLoading();

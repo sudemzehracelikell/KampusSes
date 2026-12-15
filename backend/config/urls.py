@@ -22,7 +22,9 @@ api_patterns = [
     path("auth/logout/", account_views.logout, name="logout"),
     path("auth/me/", account_views.me, name="me"),
     path("reports/<int:report_pk>/support/", interaction_views.SupportView.as_view(), name="report-support"),
-    path("reports/<int:report_pk>/comments/", interaction_views.CommentListCreateView.as_view(), name="report-comments"),
+    path(
+        "reports/<int:report_pk>/comments/", interaction_views.CommentListCreateView.as_view(), name="report-comments"
+    ),
     path("comments/<int:pk>/", interaction_views.CommentDeleteView.as_view(), name="comment-delete"),
     path("reports/<int:report_pk>/assessment/", AssessmentView.as_view(), name="report-assessment"),
     path("", include(router.urls)),

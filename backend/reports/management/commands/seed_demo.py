@@ -40,11 +40,46 @@ CATEGORIES = [
 ]
 
 REPORTS = [
-    ("ayse", "B blok 3. kat Wi-Fi sürekli kopuyor", "Derslik ve koridorlarda eduroam bağlantısı birkaç dakikada bir kopuyor, online sınavlarda sorun oluyor.", "B Blok 3. kat", "Bilişim", ["wifi", "eduroam"]),
-    ("mehmet", "A blok asansörü iki haftadır çalışmıyor", "Ana girişteki asansör arızalı; tekerlekli sandalye kullanan arkadaşlarımız üst katlara çıkamıyor.", "A Blok zemin kat", "Bina ve Altyapı", ["asansör", "erişilebilirlik"]),
-    ("ayse", "Öğle saatlerinde yemekhane kuyruğu çok uzun", "12:00-13:00 arası kuyruk 30 dakikayı geçiyor, ders arasına yetişmiyor.", "Merkez yemekhane", "Yemekhane", ["kuyruk"]),
-    ("mehmet", "Otoparka giden yolun aydınlatması yetersiz", "Akşam derslerinden sonra otopark yolu karanlık, güvenlik açısından endişe verici.", "Kuzey otopark yolu", "Bina ve Altyapı", ["aydınlatma", "güvenlik"]),
-    ("ayse", "Bilgisayar laboratuvarında yazıcı çalışmıyor", "Lab 2'deki yazıcı bir haftadır kağıt sıkışması uyarısı veriyor.", "C Blok Lab 2", "Bilişim", ["yazıcı"]),
+    (
+        "ayse",
+        "B blok 3. kat Wi-Fi sürekli kopuyor",
+        "Derslik ve koridorlarda eduroam bağlantısı birkaç dakikada bir kopuyor, online sınavlarda sorun oluyor.",
+        "B Blok 3. kat",
+        "Bilişim",
+        ["wifi", "eduroam"],
+    ),
+    (
+        "mehmet",
+        "A blok asansörü iki haftadır çalışmıyor",
+        "Ana girişteki asansör arızalı; tekerlekli sandalye kullanan arkadaşlarımız üst katlara çıkamıyor.",
+        "A Blok zemin kat",
+        "Bina ve Altyapı",
+        ["asansör", "erişilebilirlik"],
+    ),
+    (
+        "ayse",
+        "Öğle saatlerinde yemekhane kuyruğu çok uzun",
+        "12:00-13:00 arası kuyruk 30 dakikayı geçiyor, ders arasına yetişmiyor.",
+        "Merkez yemekhane",
+        "Yemekhane",
+        ["kuyruk"],
+    ),
+    (
+        "mehmet",
+        "Otoparka giden yolun aydınlatması yetersiz",
+        "Akşam derslerinden sonra otopark yolu karanlık, güvenlik açısından endişe verici.",
+        "Kuzey otopark yolu",
+        "Bina ve Altyapı",
+        ["aydınlatma", "güvenlik"],
+    ),
+    (
+        "ayse",
+        "Bilgisayar laboratuvarında yazıcı çalışmıyor",
+        "Lab 2'deki yazıcı bir haftadır kağıt sıkışması uyarısı veriyor.",
+        "C Blok Lab 2",
+        "Bilişim",
+        ["yazıcı"],
+    ),
 ]
 
 
