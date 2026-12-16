@@ -3,16 +3,20 @@ from django.contrib.auth import authenticate
 from django.core.cache import cache
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from .authentication import token_expired
 from .models import User
 from .permissions import IsAdminRole
 from .serializers import LoginSerializer, RegisterSerializer, RoleUpdateSerializer, UserSerializer
 
 GENERIC_LOGIN_ERROR = "E-posta veya parola hatalı."
 
+class LoginThrottle(AnonRateThrottle):
+    scope = "login"
 
 def _failed_key(email):
     return f"login-failed:{email}"
@@ -29,6 +33,8 @@ def register(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@authentication_classes([])
+@throttle_classes([LoginThrottle])
 def login(request):
     """
     Kimlik doğrulama sunucu tarafında yapılır.
@@ -55,6 +61,9 @@ def login(request):
 
     cache.delete(_failed_key(email))
     token, _ = Token.objects.get_or_create(user=user)
+    if token_expired(token):
+        token.delete()
+        token, _ = Token.objects.get_or_create(user=user)
     return Response({"token": token.key, "user": UserSerializer(user).data})
 
 

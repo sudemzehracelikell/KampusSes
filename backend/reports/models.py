@@ -77,7 +77,9 @@ class Report(models.Model):
         verbose_name="atanan birim",
     )
     status = models.CharField("durum", max_length=20, choices=ReportStatus.choices, default=ReportStatus.NEW)
-    is_removed = models.BooleanField("kaldırıldı", default=False, help_text="Admin tarafından uygunsuz bulunup gizlendi")
+    is_removed = models.BooleanField(
+        "kaldırıldı", default=False, help_text="Admin tarafından uygunsuz bulunup gizlendi"
+    )
     # FR-06: Geri çekilen bildirim silinmez; listeden kalkar, durum geçmişi saklanır.
     is_withdrawn = models.BooleanField(
         "geri çekildi", default=False, help_text="Bildirim sahibi tarafından geri çekildi"

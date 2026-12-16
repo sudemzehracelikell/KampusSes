@@ -7,7 +7,9 @@ class Unit(models.Model):
 
     name = models.CharField("ad", max_length=100, unique=True)
     description = models.TextField("açıklama", blank=True)
-    members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="units", blank=True, verbose_name="personel")
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, related_name="units", blank=True, verbose_name="personel"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

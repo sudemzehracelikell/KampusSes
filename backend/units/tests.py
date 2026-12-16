@@ -11,7 +11,9 @@ class UnitTests(TestCase):
         self.client = APIClient()
         self.admin = User.objects.create_user(username="adm", email="adm@test.edu", password="x", role=Role.ADMIN)
         self.student = User.objects.create_user(username="ogr", email="ogr@test.edu", password="x")
-        self.manager = User.objects.create_user(username="bim", email="bim@test.edu", password="x", role=Role.UNIT_MANAGER)
+        self.manager = User.objects.create_user(
+            username="bim", email="bim@test.edu", password="x", role=Role.UNIT_MANAGER
+        )
         self.unit = Unit.objects.create(name="Bilgi İşlem")
 
     def test_units_are_public_but_only_admin_writes(self):

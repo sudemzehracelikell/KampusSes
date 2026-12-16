@@ -23,8 +23,12 @@ class BaseReportTest(TestCase):
         self.client = APIClient()
         self.student = User.objects.create_user(username="ogr", email="ogr@test.edu", password="x")
         self.other = User.objects.create_user(username="ogr2", email="ogr2@test.edu", password="x")
-        self.manager = User.objects.create_user(username="bim", email="bim@test.edu", password="x", role=Role.UNIT_MANAGER)
-        self.other_manager = User.objects.create_user(username="yim", email="yim@test.edu", password="x", role=Role.UNIT_MANAGER)
+        self.manager = User.objects.create_user(
+            username="bim", email="bim@test.edu", password="x", role=Role.UNIT_MANAGER
+        )
+        self.other_manager = User.objects.create_user(
+            username="yim", email="yim@test.edu", password="x", role=Role.UNIT_MANAGER
+        )
         self.admin = User.objects.create_user(username="adm", email="adm@test.edu", password="x", role=Role.ADMIN)
         self.it = Unit.objects.create(name="Bilgi İşlem")
         self.it.members.add(self.manager)
@@ -114,7 +118,10 @@ class OwnerPermissionTests(BaseReportTest):
     def test_other_user_cannot_edit_or_delete(self):
         report = self.create()
         self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.patch(f"/api/reports/{report.pk}/", {"title": "Başkası değiştirdi"}, format="json").status_code, 403)
+        self.assertEqual(
+            self.client.patch(f"/api/reports/{report.pk}/", {"title": "Başkası değiştirdi"}, format="json").status_code,
+            403,
+        )
         self.assertEqual(self.client.delete(f"/api/reports/{report.pk}/").status_code, 403)
 
     def test_admin_delete_is_soft(self):
@@ -349,23 +356,31 @@ class StatusTransitionTests(BaseReportTest):
         report = self.create()
         for user in (self.student, self.other_manager):
             self.client.force_authenticate(user)
-            res = self.client.post(f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "x"}, format="json")
+            res = self.client.post(
+                f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "x"}, format="json"
+            )
             self.assertEqual(res.status_code, 403)
         self.client.force_authenticate(self.manager)
-        res = self.client.post(f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "Bakılıyor"}, format="json")
+        res = self.client.post(
+            f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "Bakılıyor"}, format="json"
+        )
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data["status"], "IN_PROGRESS")
 
     def test_invalid_transition_rejected(self):
         report = self.create()
         self.client.force_authenticate(self.manager)
-        res = self.client.post(f"/api/reports/{report.pk}/status/", {"status": "RESOLVED", "note": "Bitti"}, format="json")
+        res = self.client.post(
+            f"/api/reports/{report.pk}/status/", {"status": "RESOLVED", "note": "Bitti"}, format="json"
+        )
         self.assertEqual(res.status_code, 400)  # ASSIGNED -> RESOLVED atlanamaz.
 
     def test_note_is_required(self):
         report = self.create()
         self.client.force_authenticate(self.manager)
-        res = self.client.post(f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "   "}, format="json")
+        res = self.client.post(
+            f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "   "}, format="json"
+        )
         self.assertEqual(res.status_code, 400)
 
     def test_closed_report_cannot_change(self):
@@ -382,7 +397,9 @@ class StatusTransitionTests(BaseReportTest):
         mail.outbox = []
         self.client.force_authenticate(self.manager)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "Bakılıyor"}, format="json")
+            self.client.post(
+                f"/api/reports/{report.pk}/status/", {"status": "IN_PROGRESS", "note": "Bakılıyor"}, format="json"
+            )
         # FR-13: Her alıcıya ayrı e-posta gider; alıcılar birbirinin adresini görmez.
         self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["ogr2@test.edu", "ogr@test.edu"])
@@ -391,7 +408,11 @@ class StatusTransitionTests(BaseReportTest):
     def test_reassign_moves_report_to_other_unit(self):
         report = self.create()
         self.client.force_authenticate(self.manager)
-        res = self.client.post(f"/api/reports/{report.pk}/assign/", {"unit": self.facilities.pk, "note": "Bizim işimiz değil"}, format="json")
+        res = self.client.post(
+            f"/api/reports/{report.pk}/assign/",
+            {"unit": self.facilities.pk, "note": "Bizim işimiz değil"},
+            format="json",
+        )
         self.assertEqual(res.status_code, 200)
         report.refresh_from_db()
         self.assertEqual(report.assigned_unit, self.facilities)

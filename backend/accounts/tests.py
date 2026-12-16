@@ -1,3 +1,7 @@
+from datetime import timedelta
+from django.utils.crypto import get_random_string
+from django.utils import timezone
+from rest_framework.authtoken.models import Token
 import importlib
 import os
 from unittest import mock
@@ -43,10 +47,11 @@ class AuthTests(TestCase):
     def setUp(self):
         cache.clear()
         self.client = APIClient()
-        self.user = User.objects.create_user(username="ayse", email="ayse@test.edu", password="Guclu.Parola1")
+        self.password = get_random_string(24)
+        self.user = User.objects.create_user(username="ayse", email="ayse@test.edu", password=self.password)
 
     def test_password_is_hashed(self):
-        self.assertNotEqual(self.user.password, "Guclu.Parola1")
+        self.assertNotEqual(self.user.password, self.password)
         self.assertTrue(self.user.password.startswith("pbkdf2_"))
 
     def test_register_creates_student_and_never_returns_password(self):
@@ -66,14 +71,22 @@ class AuthTests(TestCase):
         self.assertEqual(user.role, Role.STUDENT)  # Kayıtta rol seçilemez.
 
     def test_register_rejects_weak_password_and_duplicate_email(self):
-        weak = self.client.post("/api/auth/register/", {"username": "x", "email": "x@test.edu", "password": "12345678"}, format="json")
+        weak = self.client.post(
+            "/api/auth/register/", {"username": "x", "email": "x@test.edu", "password": "12345678"}, format="json"
+        )
         self.assertEqual(weak.status_code, 400)
-        dup = self.client.post("/api/auth/register/", {"username": "y", "email": "AYSE@test.edu", "password": "Guclu.Parola2"}, format="json")
+        dup = self.client.post(
+            "/api/auth/register/",
+            {"username": "y", "email": "AYSE@test.edu", "password": self.password},
+            format="json",
+        )
         self.assertEqual(dup.status_code, 400)
 
     @override_settings(ALLOWED_EMAIL_DOMAINS=["istun.edu.tr"])
     def test_register_enforces_university_domain(self):
-        res = self.client.post("/api/auth/register/", {"username": "z", "email": "z@gmail.com", "password": "Guclu.Parola3"}, format="json")
+        res = self.client.post(
+            "/api/auth/register/", {"username": "z", "email": "z@gmail.com", "password": self.password}, format="json"
+        )
         self.assertEqual(res.status_code, 400)
         self.assertIn("email", res.data)
         # FR-01: Üniversite adresiyle kayıt kabul edilir.
@@ -82,7 +95,7 @@ class AuthTests(TestCase):
             {
                 "username": "zeynep",
                 "email": "zeynep@istun.edu.tr",
-                "password": "Guclu.Parola3",  # pragma: allowlist secret
+                "password": self.password,
             },
             format="json",
         )
@@ -98,7 +111,9 @@ class AuthTests(TestCase):
         self.assertEqual(res.status_code, 201)
 
     def test_login_returns_token_and_generic_error(self):
-        ok = self.client.post("/api/auth/login/", {"email": "ayse@test.edu", "password": "Guclu.Parola1"}, format="json")
+        ok = self.client.post(
+            "/api/auth/login/", {"email": "ayse@test.edu", "password": self.password}, format="json"
+        )
         self.assertEqual(ok.status_code, 200)
         self.assertIn("token", ok.data)
         self.assertNotIn("password", ok.data["user"])
@@ -106,13 +121,35 @@ class AuthTests(TestCase):
         self.assertEqual(bad.status_code, 400)
         self.assertEqual(bad.data["detail"], "E-posta veya parola hatalı.")
 
+    def test_login_rate_limit_per_ip(self):
+        url = "/api/auth/login/"
+        for _ in range(20):
+            self.assertEqual(self.client.post(url, {}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(url, {}, format="json").status_code, 429)
+        other = self.client.post(url, {}, format="json", REMOTE_ADDR="192.0.2.1")
+        self.assertEqual(other.status_code, 400)
+
     def test_login_locks_after_five_failures(self):
         wrong = {"email": "ayse@test.edu", "password": "yanlis"}  # pragma: allowlist secret
-        right = {"email": "ayse@test.edu", "password": "Guclu.Parola1"}  # pragma: allowlist secret
+        right = {"email": "ayse@test.edu", "password": self.password}
         for _ in range(5):
             self.client.post("/api/auth/login/", wrong, format="json")
         res = self.client.post("/api/auth/login/", right, format="json")
         self.assertEqual(res.status_code, 429)
+
+    @override_settings(TOKEN_TTL_HOURS=24)
+    def test_token_expiry_and_login(self):
+        token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
+        Token.objects.filter(pk=token.pk).update(created=timezone.now() - timedelta(hours=25))
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
+        data = {"email": "ayse@test.edu", "password": self.password}
+        res = self.client.post("/api/auth/login/", data, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertNotEqual(res.data["token"], token.key)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {res.data['token']}")
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
 
     def test_me_requires_token(self):
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)

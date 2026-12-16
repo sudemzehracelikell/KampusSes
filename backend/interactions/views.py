@@ -65,7 +65,9 @@ class CommentListCreateView(ListCreateAPIView):
         report = _visible_report(self.kwargs["report_pk"])
         _ensure_open(report, "yorum yapılamaz")
         # Atanan birimin personelinin veya Admin'in yorumu resmi yanıt sayılır (FR-10).
-        serializer.save(report=report, user=self.request.user, is_official=user_manages_report(self.request.user, report))
+        serializer.save(
+            report=report, user=self.request.user, is_official=user_manages_report(self.request.user, report)
+        )
 
 
 class CommentDeleteView(DestroyAPIView):
