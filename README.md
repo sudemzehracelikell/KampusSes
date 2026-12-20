@@ -35,6 +35,7 @@ python manage.py runserver
 ```
 
 **Windows notları (PowerShell):**
+- Terminali proje klasöründe açın (Dosya Gezgini → klasöre sağ tık → "Terminalde aç"). Terminal `C:\WINDOWS\system32` klasöründe açıldıysa önce `cd` ile proje klasörüne geçin.
 - `python` komutu tanınmazsa `py` yazın (örn. `py -m venv venv`).
 - `activate` betiği "running scripts is disabled" hatası verirse ortamı etkinleştirmeden çalışabilirsiniz: `venv\Scripts\python manage.py runserver` gibi her komutun başına `venv\Scripts\python` yazın (`pip` için: `venv\Scripts\python -m pip install -r requirements.txt`).
 - `.env` dosyası olmadan backend açılmaz (DEBUG kapalıyken SECRET_KEY zorunludur); `copy .env.example .env` adımını atlamayın.
